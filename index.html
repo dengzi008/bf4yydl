@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>以逸待劳：坐等敌疲 - 三十六计第四计</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
+            overflow: hidden;
+            background: #0a1628;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .ui-container {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            pointer-events: none;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: rgba(0, 0, 0, 0.6);
+            color: #fff;
+            font-size: clamp(14px, 2.5vw, 18px);
+            pointer-events: auto;
+        }
+
+        .game-area {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .bottom-controls {
+            display: flex;
+            gap: 10px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.7);
+            justify-content: center;
+            flex-wrap: wrap;
+            pointer-events: auto;
+        }
+
+        .btn {
+            padding: clamp(12px, 3vw, 18px) clamp(20px, 5vw, 30px);
+            font-size: clamp(14px, 3vw, 16px);
+            border: 2px solid #d4af37;
+            background: linear-gradient(135deg, #8b6914, #d4af37);
+            color: #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            min-width: clamp(80px, 20vw, 120px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(212, 175, 55, 0.5);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background: #555;
+        }
+
+        .btn.ready {
+            background: linear-gradient(135deg, #d32f2f, #f44336);
+            border-color: #ff6b6b;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .event-popup {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            border: 3px solid #d4af37;
+            border-radius: 15px;
+            padding: 30px;
+            color: #fff;
+            text-align: center;
+            z-index: 100;
+            pointer-events: auto;
+            min-width: 280px;
+            max-width: 90%;
+            animation: popIn 0.3s;
+        }
+
+        @keyframes popIn {
+            from {
+                transform: translate(-50%, -50%) scale(0.5);
+                opacity: 0;
+            }
+            to {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 1;
+            }
+        }
+
+        .event-popup h3 {
+            font-size: clamp(18px, 4vw, 24px);
+            margin-bottom: 15px;
+            color: #d4af37;
+        }
+
+        .event-popup p {
+            font-size: clamp(14px, 3vw, 18px);
+            margin: 10px 0;
+        }
+
+        .event-popup .close-btn {
+            margin-top: 20px;
+            padding: 10px 30px;
+        }
+
+        .tutorial {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            border: 3px solid #4caf50;
+            border-radius: 15px;
+            padding: 30px;
+            color: #fff;
+            z-index: 200;
+            pointer-events: auto;
+            max-width: 90%;
+            text-align: center;
+        }
+
+        .tutorial h2 {
+            color: #4caf50;
+            margin-bottom: 20px;
+            font-size: clamp(20px, 4vw, 28px);
+        }
+
+        .tutorial p {
+            margin: 15px 0;
+            font-size: clamp(14px, 3vw, 18px);
+            line-height: 1.6;
+        }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            border: 3px solid #d4af37;
+            border-radius: 15px;
+            padding: 40px;
+            color: #fff;
+            z-index: 200;
+            pointer-events: auto;
+            text-align: center;
+            max-width: 90%;
+        }
+
+        .game-over h2 {
+            color: #d4af37;
+            font-size: clamp(24px, 5vw, 36px);
+            margin-bottom: 20px;
+        }
+
+        .score-display {
+            font-size: clamp(18px, 4vw, 24px);
+            margin: 15px 0;
+            color: #4caf50;
+        }
+
+        @media (max-width: 768px) {
+            .btn {
+                flex: 1;
+                min-width: calc(50% - 5px);
+            }
+            .bottom-controls {
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    
+    <div class="ui-container">
+        <div class="top-bar">
+            <div>⏱️ 时间: <span id="timeDisplay">45</span>s</div>
+            <div>📊 关卡: <span id="levelDisplay">1</span>/5</div>
+            <div>⭐ 分数: <span id="scoreDisplay">0</span></div>
+        </div>
+        
+        <div class="game-area" id="gameArea"></div>
+        
+        <div class="bottom-controls">
+            <button class="btn" id="trainBtn">⚔️ 养兵 (+10)</button>
+            <button class="btn" id="repairBtn">🧱 修墙 (+20)</button>
+            <button class="btn" id="restBtn">💤 休息 (+15疲劳)</button>
+            <button class="btn" id="attackBtn" disabled>⚡ 总攻</button>
+        </div>
+    </div>
+
+    <script>
+        // ========== 游戏核心配置 ==========
+        const CONFIG = {
+            // 关卡配置：关卡索引 => {阈值, 胜率%, 事件概率%, 初始能量, 时间秒}
+            levels: {
+                1: { threshold: 70, winRate: 95, eventChance: 0, energy: 20, time: 45 },
+                2: { threshold: 75, winRate: 90, eventChance: 10, energy: 20, time: 45 },
+                3: { threshold: 80, winRate: 80, eventChance: 10, energy: 18, time: 45 },
+                4: { threshold: 85, winRate: 70, eventChance: 20, energy: 18, time: 45 },
+                5: { threshold: 90, winRate: 60, eventChance: 20, energy: 20, time: 35 }
+            },
+            // 游戏参数
+            enemyAttackInterval: 2000,  // 敌攻城间隔(ms)
+            enemyAttackDamage: 5,        // 每次攻城伤害
+            fatiguePerSecond: 2,         // 疲劳每秒增长
+            trainCost: 1,                // 养兵消耗能量
+            trainGain: 10,               // 养兵增加兵力(暂未使用，可扩展)
+            repairCost: 1,               // 修墙消耗能量
+            repairGain: 20,              // 修墙增加耐久
+            restFatigueGain: 15,         // 休息增加敌疲劳
+            eventChanceBase: 0.2         // 基础事件概率20%
+        };
+
+        // ========== 游戏状态 ==========
+        let gameState = {
+            level: 1,
+            score: 0,
+            playerDurability: 100,
+            enemyTroops: 100,
+            enemyFatigue: 0,
+            energy: 20,
+            timeLeft: 45,
+            gameRunning: false,
+            gameOver: false,
+            tutorialShown: false,
+            lastEnemyAttack: 0,
+            lastFatigueUpdate: 0,
+            eventActive: false,
+            particles: [],
+            enemyWaveOffset: 0
+        };
+
+        // ========== Canvas设置 ==========
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // ========== 音效系统（使用Web Audio API）==========
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(frequency, duration, type = 'sine') {
+            try {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.value = frequency;
+                oscillator.type = type;
+                
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + duration);
+            } catch (e) {
+                console.log('音效播放失败:', e);
+            }
+        }
+
+        // ========== 粒子系统 ==========
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 8;
+                this.vy = (Math.random() - 0.5) * 8 - 2;
+                this.life = 1.0;
+                this.decay = 0.02;
+                this.color = color;
+                this.size = Math.random() * 4 + 2;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.2; // 重力
+                this.life -= this.decay;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // ========== 绘制函数 ==========
+        function drawBackground() {
+            // 深蓝山河渐变背景
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#1a237e');
+            gradient.addColorStop(0.5, '#283593');
+            gradient.addColorStop(1, '#0d47a1');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 绘制远山
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height * 0.6);
+            ctx.lineTo(canvas.width * 0.3, canvas.height * 0.4);
+            ctx.lineTo(canvas.width * 0.6, canvas.height * 0.5);
+            ctx.lineTo(canvas.width, canvas.height * 0.45);
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.lineTo(0, canvas.height);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawPlayerCastle() {
+            const x = canvas.width * 0.15;
+            const y = canvas.height * 0.5;
+            const width = 80;
+            const height = 100;
+            
+            // 城池主体
+            ctx.fillStyle = '#8b7355';
+            ctx.fillRect(x - width/2, y, width, height);
+            
+            // 城墙
+            ctx.strokeStyle = '#654321';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x - width/2, y, width, height);
+            
+            // 城门
+            ctx.fillStyle = '#5d4037';
+            ctx.fillRect(x - 15, y + height - 30, 30, 30);
+            
+            // 旗帜
+            ctx.fillStyle = '#4caf50';
+            ctx.beginPath();
+            ctx.moveTo(x + width/2, y - 10);
+            ctx.lineTo(x + width/2 + 20, y - 5);
+            ctx.lineTo(x + width/2, y);
+            ctx.closePath();
+            ctx.fill();
+            
+            // 耐久条
+            const barWidth = 100;
+            const barHeight = 15;
+            const barX = x - barWidth/2;
+            const barY = y - 40;
+            
+            ctx.fillStyle = '#333';
+            ctx.fillRect(barX, barY, barWidth, barHeight);
+            
+            const durabilityPercent = gameState.playerDurability / 100;
+            ctx.fillStyle = durabilityPercent > 0.5 ? '#4caf50' : durabilityPercent > 0.3 ? '#ff9800' : '#f44336';
+            ctx.fillRect(barX, barY, barWidth * durabilityPercent, barHeight);
+            
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(barX, barY, barWidth, barHeight);
+            
+            ctx.fillStyle = '#fff';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(`耐久: ${Math.max(0, Math.floor(gameState.playerDurability))}`, x, barY - 5);
+        }
+
+        function drawEnemyCamp() {
+            const x = canvas.width * 0.85;
+            const y = canvas.height * 0.5;
+            const width = 80;
+            const height = 100;
+            
+            // 敌营主体
+            ctx.fillStyle = '#8b0000';
+            ctx.fillRect(x - width/2, y, width, height);
+            
+            ctx.strokeStyle = '#654321';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x - width/2, y, width, height);
+            
+            // 敌营旗帜
+            ctx.fillStyle = '#d32f2f';
+            ctx.beginPath();
+            ctx.moveTo(x - width/2, y - 10);
+            ctx.lineTo(x - width/2 - 20, y - 5);
+            ctx.lineTo(x - width/2, y);
+            ctx.closePath();
+            ctx.fill();
+            
+            // 兵力条
+            const barWidth = 100;
+            const barHeight = 12;
+            const barX = x - barWidth/2;
+            const barY = y - 60;
+            
+            ctx.fillStyle = '#333';
+            ctx.fillRect(barX, barY, barWidth, barHeight);
+            
+            const troopsPercent = gameState.enemyTroops / 100;
+            ctx.fillStyle = '#d32f2f';
+            ctx.fillRect(barX, barY, barWidth * troopsPercent, barHeight);
+            
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(barX, barY, barWidth, barHeight);
+            
+            // 疲劳条
+            const fatigueBarY = barY - 20;
+            ctx.fillStyle = '#333';
+            ctx.fillRect(barX, fatigueBarY, barWidth, barHeight);
+            
+            const fatiguePercent = gameState.enemyFatigue / 100;
+            ctx.fillStyle = fatiguePercent >= 0.8 ? '#4caf50' : '#2196f3';
+            ctx.fillRect(barX, fatigueBarY, barWidth * fatiguePercent, barHeight);
+            
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(barX, fatigueBarY, barWidth, barHeight);
+            
+            ctx.fillStyle = '#fff';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(`疲劳: ${Math.floor(gameState.enemyFatigue)}%`, x, fatigueBarY - 5);
+            ctx.fillText(`兵力: ${Math.floor(gameState.enemyTroops)}`, x, barY - 18);
+        }
+
+        function drawEnemyWave() {
+            // 波浪动画敌军推进
+            gameState.enemyWaveOffset += 0.02;
+            const waveY = canvas.height * 0.7;
+            const amplitude = 15;
+            const frequency = 0.01;
+            
+            ctx.strokeStyle = 'rgba(211, 47, 47, 0.6)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            
+            for (let x = canvas.width * 0.3; x < canvas.width * 0.7; x += 2) {
+                const y = waveY + Math.sin(x * frequency + gameState.enemyWaveOffset) * amplitude;
+                if (x === canvas.width * 0.3) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            ctx.stroke();
+            
+            // 绘制敌兵emoji（简化版，用圆形代替）
+            const enemyCount = 5;
+            for (let i = 0; i < enemyCount; i++) {
+                const x = canvas.width * 0.3 + (canvas.width * 0.4 / enemyCount) * i;
+                const y = waveY + Math.sin(x * frequency + gameState.enemyWaveOffset) * amplitude;
+                
+                // 根据疲劳度改变颜色和大小
+                const fatiguePercent = gameState.enemyFatigue / 100;
+                if (fatiguePercent >= 0.8) {
+                    // 疲劳状态：瘫倒
+                    ctx.fillStyle = '#666';
+                    ctx.beginPath();
+                    ctx.ellipse(x, y + 5, 8, 5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // 正常状态：行军
+                    ctx.fillStyle = '#d32f2f';
+                    ctx.beginPath();
+                    ctx.arc(x, y, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 眼睛
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(x - 3, y - 2, 2, 2);
+                    ctx.fillRect(x + 1, y - 2, 2, 2);
+                }
+            }
+        }
+
+        function drawIcons() {
+            // 养成图标显示
+            const centerY = canvas.height * 0.3;
+            const spacing = canvas.width / 4;
+            
+            ctx.font = '30px Arial';
+            ctx.textAlign = 'center';
+            
+            // 兵⚔️
+            ctx.fillText('⚔️', spacing * 1, centerY);
+            ctx.font = '14px Arial';
+            ctx.fillText('兵力', spacing * 1, centerY + 25);
+            
+            // 墙🧱
+            ctx.font = '30px Arial';
+            ctx.fillText('🧱', spacing * 2, centerY);
+            ctx.font = '14px Arial';
+            ctx.fillText('城墙', spacing * 2, centerY + 25);
+            
+            // 休💤
+            ctx.font = '30px Arial';
+            ctx.fillText('💤', spacing * 3, centerY);
+            ctx.font = '14px Arial';
+            ctx.fillText('休息', spacing * 3, centerY + 25);
+        }
+
+        function drawParticles() {
+            gameState.particles = gameState.particles.filter(p => {
+                p.update();
+                p.draw();
+                return p.life > 0;
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawBackground();
+            drawPlayerCastle();
+            drawEnemyCamp();
+            drawEnemyWave();
+            drawIcons();
+            drawParticles();
+        }
+
+        // ========== 游戏逻辑 ==========
+        function updateGame(deltaTime) {
+            if (!gameState.gameRunning || gameState.gameOver) return;
+            
+            const now = Date.now();
+            
+            // 敌攻城
+            if (now - gameState.lastEnemyAttack >= CONFIG.enemyAttackInterval) {
+                gameState.playerDurability -= CONFIG.enemyAttackDamage;
+                gameState.lastEnemyAttack = now;
+                
+                // 创建受击粒子
+                for (let i = 0; i < 5; i++) {
+                    gameState.particles.push(new Particle(
+                        canvas.width * 0.15,
+                        canvas.height * 0.5,
+                        '#ff6b6b'
+                    ));
+                }
+                
+                playSound(200, 0.1, 'square');
+                
+                if (gameState.playerDurability <= 0) {
+                    gameState.playerDurability = 0;
+                    endGame(false);
+                }
+            }
+            
+            // 疲劳增长
+            if (now - gameState.lastFatigueUpdate >= 1000) {
+                gameState.enemyFatigue += CONFIG.fatiguePerSecond;
+                if (gameState.enemyFatigue > 100) gameState.enemyFatigue = 100;
+                gameState.lastFatigueUpdate = now;
+            }
+            
+            // 时间倒计时
+            gameState.timeLeft -= deltaTime / 1000;
+            if (gameState.timeLeft <= 0) {
+                gameState.timeLeft = 0;
+                endGame(false);
+            }
+            
+            // 更新总攻按钮状态
+            const levelConfig = CONFIG.levels[gameState.level];
+            const attackBtn = document.getElementById('attackBtn');
+            if (gameState.enemyFatigue >= levelConfig.threshold) {
+                attackBtn.disabled = false;
+                attackBtn.classList.add('ready');
+            } else {
+                attackBtn.disabled = true;
+                attackBtn.classList.remove('ready');
+            }
+            
+            // 随机事件
+            if (!gameState.eventActive && Math.random() < CONFIG.eventChanceBase * (levelConfig.eventChance / 100)) {
+                triggerRandomEvent();
+            }
+        }
+
+        function triggerRandomEvent() {
+            gameState.eventActive = true;
+            const events = [
+                {
+                    title: '😴 敌兵打盹！',
+                    message: '敌军内部混乱，疲劳度大幅增加！',
+                    effect: () => {
+                        gameState.enemyFatigue += 20;
+                        if (gameState.enemyFatigue > 100) gameState.enemyFatigue = 100;
+                    }
+                },
+                {
+                    title: '📦 粮草到！',
+                    message: '友军送来补给，能量+5，耐久+10！',
+                    effect: () => {
+                        gameState.energy += 5;
+                        gameState.playerDurability += 10;
+                        if (gameState.playerDurability > 100) gameState.playerDurability = 100;
+                    }
+                },
+                {
+                    title: '⚔️ 敌猛攻！',
+                    message: '敌军发起猛攻！耐久-10，但疲劳+30%！',
+                    effect: () => {
+                        gameState.playerDurability -= 10;
+                        gameState.enemyFatigue += 30;
+                        if (gameState.enemyFatigue > 100) gameState.enemyFatigue = 100;
+                        if (gameState.playerDurability <= 0) {
+                            gameState.playerDurability = 0;
+                            endGame(false);
+                        }
+                    }
+                }
+            ];
+            
+            const event = events[Math.floor(Math.random() * events.length)];
+            event.effect();
+            
+            showEventPopup(event.title, event.message);
+            playSound(400, 0.3, 'sine');
+        }
+
+        function showEventPopup(title, message) {
+            const popup = document.createElement('div');
+            popup.className = 'event-popup';
+            popup.innerHTML = `
+                <h3>${title}</h3>
+                <p>${message}</p>
+                <button class="btn close-btn" onclick="this.parentElement.remove(); gameState.eventActive = false;">确定</button>
+            `;
+            document.body.appendChild(popup);
+            
+            setTimeout(() => {
+                if (popup.parentElement) {
+                    popup.remove();
+                    gameState.eventActive = false;
+                }
+            }, 3000);
+        }
+
+        function trainTroops() {
+            if (gameState.energy < CONFIG.trainCost) {
+                alert('能量不足！');
+                return;
+            }
+            
+            gameState.energy -= CONFIG.trainCost;
+            // 可扩展：增加兵力
+            playSound(300, 0.2, 'sine');
+        }
+
+        function repairWall() {
+            if (gameState.energy < CONFIG.repairCost) {
+                alert('能量不足！');
+                return;
+            }
+            
+            gameState.energy -= CONFIG.repairCost;
+            gameState.playerDurability += CONFIG.repairGain;
+            if (gameState.playerDurability > 100) gameState.playerDurability = 100;
+            
+            // 创建修复粒子
+            for (let i = 0; i < 8; i++) {
+                gameState.particles.push(new Particle(
+                    canvas.width * 0.15,
+                    canvas.height * 0.5,
+                    '#4caf50'
+                ));
+            }
+            
+            playSound(250, 0.2, 'sine');
+        }
+
+        function rest() {
+            gameState.enemyFatigue += CONFIG.restFatigueGain;
+            if (gameState.enemyFatigue > 100) gameState.enemyFatigue = 100;
+            
+            playSound(150, 0.3, 'sawtooth');
+        }
+
+        function launchAttack() {
+            const levelConfig = CONFIG.levels[gameState.level];
+            
+            if (gameState.enemyFatigue < levelConfig.threshold) {
+                alert('敌未疲，挫败！等待疲劳度达到' + levelConfig.threshold + '%！');
+                playSound(100, 0.2, 'square');
+                return;
+            }
+            
+            // 胜利！
+            const levelScore = Math.floor(gameState.playerDurability * 3 + gameState.energy * 2);
+            gameState.score += levelScore;
+            
+            // 总攻动画：剑光扫屏
+            for (let i = 0; i < 50; i++) {
+                gameState.particles.push(new Particle(
+                    canvas.width * 0.5 + (Math.random() - 0.5) * canvas.width,
+                    canvas.height * 0.5 + (Math.random() - 0.5) * canvas.height,
+                    '#ffd700'
+                ));
+            }
+            
+            playSound(500, 0.5, 'sine');
+            
+            // 下一关或胜利
+            if (gameState.level < 5) {
+                nextLevel();
+            } else {
+                endGame(true);
+            }
+        }
+
+        function nextLevel() {
+            gameState.level++;
+            const levelConfig = CONFIG.levels[gameState.level];
+            
+            // 重置状态（保留分数）
+            gameState.playerDurability = 100;
+            gameState.enemyTroops = 100;
+            gameState.enemyFatigue = 0;
+            gameState.energy = levelConfig.energy;
+            gameState.timeLeft = levelConfig.time;
+            gameState.lastEnemyAttack = Date.now();
+            gameState.lastFatigueUpdate = Date.now();
+            gameState.eventActive = false;
+            
+            // 关卡5有连胜buff
+            if (gameState.level === 5) {
+                gameState.energy += 5;
+                gameState.playerDurability = 110;
+            }
+            
+            updateUI();
+        }
+
+        function endGame(victory) {
+            gameState.gameRunning = false;
+            gameState.gameOver = true;
+            
+            const gameOverDiv = document.createElement('div');
+            gameOverDiv.className = 'game-over';
+            
+            if (victory) {
+                gameOverDiv.innerHTML = `
+                    <h2>🎉 以逸待劳，大获全胜！</h2>
+                    <div class="score-display">最终得分: ${gameState.score}</div>
+                    <p style="margin: 20px 0; font-size: clamp(14px, 3vw, 18px);">
+                        <strong>三十六计第四计：以逸待劳</strong><br>
+                        待敌疲劳，以静制动，以逸待劳，事半功倍！
+                    </p>
+                    <button class="btn" onclick="location.reload()">🔄 再战一局</button>
+                `;
+                playSound(600, 1, 'sine');
+            } else {
+                gameOverDiv.innerHTML = `
+                    <h2>💔 城池失守</h2>
+                    <div class="score-display">得分: ${gameState.score}</div>
+                    <p style="margin: 20px 0; font-size: clamp(14px, 3vw, 18px);">
+                        时机未到，还需等待！<br>
+                        以逸待劳，关键在于把握时机！
+                    </p>
+                    <button class="btn" onclick="location.reload()">🔄 重新开始</button>
+                `;
+            }
+            
+            document.body.appendChild(gameOverDiv);
+        }
+
+        function updateUI() {
+            document.getElementById('timeDisplay').textContent = Math.max(0, Math.floor(gameState.timeLeft));
+            document.getElementById('levelDisplay').textContent = gameState.level;
+            document.getElementById('scoreDisplay').textContent = gameState.score;
+            
+            // 更新按钮状态
+            const trainBtn = document.getElementById('trainBtn');
+            const repairBtn = document.getElementById('repairBtn');
+            
+            trainBtn.disabled = gameState.energy < CONFIG.trainCost;
+            repairBtn.disabled = gameState.energy < CONFIG.repairCost;
+        }
+
+        // ========== 教程系统 ==========
+        function showTutorial() {
+            const tutorialDiv = document.createElement('div');
+            tutorialDiv.className = 'tutorial';
+            tutorialDiv.innerHTML = `
+                <h2>📖 以逸待劳 - 游戏教程</h2>
+                <p><strong>目标：</strong>等待敌军疲劳，然后发起总攻！</p>
+                <p><strong>玩法：</strong></p>
+                <p>1. 使用"修墙"保持耐久<br>
+                2. 使用"休息"加速敌军疲劳<br>
+                3. 当疲劳度达到阈值时，"总攻"按钮会亮起<br>
+                4. 点击"总攻"击败敌军！</p>
+                <p><strong>提示：</strong>过早总攻会失败，耐心等待是关键！</p>
+                <button class="btn" onclick="this.parentElement.remove(); startGame();" style="margin-top: 20px;">开始游戏</button>
+            `;
+            document.body.appendChild(tutorialDiv);
+        }
+
+        function startGame() {
+            gameState.gameRunning = true;
+            gameState.gameOver = false;
+            gameState.level = 1;
+            gameState.score = 0;
+            
+            const levelConfig = CONFIG.levels[gameState.level];
+            gameState.playerDurability = 100;
+            gameState.enemyTroops = 100;
+            gameState.enemyFatigue = 0;
+            gameState.energy = levelConfig.energy;
+            gameState.timeLeft = levelConfig.time;
+            gameState.lastEnemyAttack = Date.now();
+            gameState.lastFatigueUpdate = Date.now();
+            
+            updateUI();
+        }
+
+        // ========== 事件监听 ==========
+        document.getElementById('trainBtn').addEventListener('click', () => {
+            if (gameState.gameRunning && !gameState.gameOver) {
+                trainTroops();
+                updateUI();
+            }
+        });
+
+        document.getElementById('repairBtn').addEventListener('click', () => {
+            if (gameState.gameRunning && !gameState.gameOver) {
+                repairWall();
+                updateUI();
+            }
+        });
+
+        document.getElementById('restBtn').addEventListener('click', () => {
+            if (gameState.gameRunning && !gameState.gameOver) {
+                rest();
+                updateUI();
+            }
+        });
+
+        document.getElementById('attackBtn').addEventListener('click', () => {
+            if (gameState.gameRunning && !gameState.gameOver) {
+                launchAttack();
+                updateUI();
+            }
+        });
+
+        // ========== 游戏循环 ==========
+        let lastTime = Date.now();
+        function gameLoop() {
+            const now = Date.now();
+            const deltaTime = now - lastTime;
+            lastTime = now;
+            
+            updateGame(deltaTime);
+            draw();
+            updateUI();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ========== 初始化 ==========
+        if (!gameState.tutorialShown) {
+            showTutorial();
+            gameState.tutorialShown = true;
+        }
+        
+        gameLoop();
+    </script>
+</body>
+</html>
